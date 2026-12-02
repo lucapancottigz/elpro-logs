@@ -747,3 +747,39 @@ class TestV15MotDePasseParPoste(unittest.TestCase):
         m.definir_acces(self.sid, '192.0.2.1', 'user', b'B64:x')
         m.supprimer_systeme(self.sid)
         self.assertEqual(m.cx.execute('SELECT COUNT(*) FROM mdp_postes').fetchone()[0], 0)
+
+
+class TestV16BatterieAI(unittest.TestCase):
+    """Batterie lue sur AI1/AI2 en 0-20 V (ELPRO Config 1.9.0, moteur v2.6) : 305xx = 8192 + V x 2048."""
+
+    def projet(self, **ba):
+        p = charger(PROJET_A)
+        for r in p['radios']:
+            if r['nom'] in ba:
+                r['batterie_ai'] = ba[r['nom']]
+        return p
+
+    def test_catalogue_et_decodage(self):
+        pr = L.catalogue(self.projet(**{'A-BASE': 1, 'A-SM1': 2}))['par_registre']
+        base, sm1, f1 = pr[30501], pr[30502], pr[30503]
+        self.assertEqual((base['libelle'], sm1['libelle'], f1['libelle']),
+                         ('Tension batterie (AI1)', 'Tension batterie (AI2)', 'Tension batterie'))
+        self.assertEqual((base['unite'], base['famille']), ('V', 'BATTERIE'))
+        self.assertEqual(L.decoder(base, 8192 + round(12.4 * 2048)), 12.4)
+        self.assertEqual(L.decoder(sm1, 8192 + 12 * 2048), 12.0)
+        self.assertEqual(L.decoder(f1, 8192 + 12 * 1024), 12.0)             # borne BAT : inchangé
+        self.assertIsNone(L.decoder(sm1, 0))
+        self.assertTrue(L._batterie_basse(8192 + 11 * 2048, 20))
+        self.assertFalse(L._batterie_basse(8192 + 12 * 2048, 20))
+        self.assertFalse(L._batterie_basse(8192 + 11 * 2048))              # même brut lu en 0-40 V : 22 V
+
+    def test_nouvelle_version(self):
+        d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d, True)
+        m = L.Magasin(os.path.join(d, 'a.db')); self.addCleanup(m.fermer)
+        sid = m.ajouter_config(self.projet())['systeme_id']
+        t = L.utc_depuis_texte('2026-12-03 08:00:00')
+        r = m.ajouter_config(dict(self.projet(**{'A-SM1': 1}), version_config='1.1'), valable_depuis=t)
+        self.assertEqual(r['statut'], 'version')
+        brut = 8192 + 12 * 2048
+        self.assertEqual(L.decoder(m.catalogue(sid, t - 60)['par_registre'][30502], brut), 24.0)
+        self.assertEqual(L.decoder(m.catalogue(sid, t + 60)['par_registre'][30502], brut), 12.0)

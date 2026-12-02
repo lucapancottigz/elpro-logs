@@ -126,17 +126,18 @@ COULEURS_ETATS = {'SANS_DONNEES': '#B0B0B0', 'COMM_PERDUE': '#D32F2F', 'DEGRADE'
                   'ALERTE': '#FBC02D', 'OK': '#388E3C'}
 
 
-def _batterie_basse(brut):
+def _batterie_basse(brut, pleine_echelle=40):
     """Même règle partout (frise, journal, synthèse) : tension lue < BATTV_BAS. 0,00 V est bien « basse »."""
-    v = battv_volts(brut)
+    v = battv_volts(brut, pleine_echelle)
     return v is not None and v < BATTV_BAS
 
 
-def battv_volts(brut):
-    """8192 = 0 V, 49152 = 40 V. Valeur < 8192 (jamais lue) -> None."""
+def battv_volts(brut, pleine_echelle=40):
+    """8192 = 0 V, 49152 = pleine_echelle : 40 V (borne BAT de la radio, 30007) ou 20 V (batterie lue sur AI1/AI2
+    en 0-20 V, option « batterie_ai » d'ELPRO Config 1.9.0). Valeur < 8192 (jamais lue) -> None."""
     if brut is None or brut < 8192:
         return None
-    return round((brut - 8192) * 40.0 / 40960.0, 2)
+    return round((brut - 8192) * pleine_echelle / 40960.0, 2)
 
 
 def rssi_dbm(brut):
@@ -159,7 +160,7 @@ def decoder(canal, brut):
     if brut is None:
         return None
     if g == 'BATTV':
-        return battv_volts(brut)
+        return battv_volts(brut, canal.get('pleine_echelle', 40))
     if g == 'RSSI':
         return rssi_dbm(brut)
     if g == 'RADAR':
@@ -443,7 +444,9 @@ def catalogue(projet):
         cs = []
         if S['role'] != 'base':
             cs.append(canal(S, int(f'151{xx}'), 'COMFLAG', f"{S['nom']}_COMFLAG", 'Perte de communication'))
-        cs.append(canal(S, int(f'305{xx}'), 'BATTV', f"{S['nom']}_BATTV", 'Tension batterie'))
+        ba = S.get('batt_ai')                          # moteur v2.6 : batterie lue sur AI1/AI2 (0-20 V)
+        cs.append(canal(S, int(f'305{xx}'), 'BATTV', f"{S['nom']}_BATTV",
+                        f'Tension batterie (AI{ba})' if ba else 'Tension batterie', pleine_echelle=20 if ba else 40))
         if S['role'] != 'base':
             cs.append(canal(S, int(f'351{xx}'), 'RSSI', f"{S['nom']}_RSSI", 'RSSI'))
         if S['mainv']:
@@ -1651,7 +1654,7 @@ class Magasin:
                     segs = self.segments(sid, c['registre'], t0, t1, cov)
                     # réduit d'abord chaque canal à « en défaut ou non » : beaucoup moins de segments
                     if g == 'BATTV':
-                        segs = compacter([(x, y, _batterie_basse(v)) for x, y, v in segs])
+                        segs = compacter([(x, y, _batterie_basse(v, c['pleine_echelle'])) for x, y, v in segs])
                     elif g == 'MAINV':
                         segs = compacter([(x, y, v == 0) for x, y, v in segs])
                     else:

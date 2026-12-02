@@ -17,7 +17,7 @@ Vues : frise d'état global, synthèse par station, détail par station, type de
 | Élément | Valeur |
 |---|---|
 | Dépôt | `lucapancottigz/elpro-logs` (**public**) |
-| Dernière version | **1.5.0** (moteur `elpro_logs` v1.5 + `elpro_remote` v1.5) |
+| Dernière version | **1.6.0** (moteur `elpro_logs` v1.5, échelle batterie en 1.6 + `elpro_remote` v1.5 ; copie du moteur d'ELPRO Config v2.6) |
 | Langage / interface | Python 3.11+ / PySide6 / **pyqtgraph** (pas QtCharts, pour une question de licence) / tzdata |
 | Distribution | Installateur Inno Setup (`AppId` propre, différent de celui d'ELPRO Config) dans les Releases GitHub |
 | Licence | Propriétaire : « © 2026 Geoazimut SàRL. Tous droits réservés. », geoazimut.com |
@@ -80,6 +80,7 @@ elpro-logs/
 
 - **Fichier `.log` :** gzip, puis tar, contenant `data.csv` et `logfile.chk`. `data.csv` commence par `TimeStamp: …`, `Unit Serial Number: …` et une ligne vide, puis l'en-tête `Timestamp,<NOM><nn>,…,` et une ligne par enregistrement. Les **horodatages sont en UTC**.
 - **Colonnes :** la colonne `<NOM><nn>` correspond au registre (premier registre de l'entrée NOM) + nn − 1. La correspondance entre noms d'entrée et premiers registres est dans `PROFIL_STANDARD`, alias compris. Une entrée d'**un seul registre** (nombre = 1) donne une colonne **sans numéro** (ex. `ANA`) : premier registre de l'entrée (v1.4.1). Un nom inconnu est ignoré avec un avertissement. Une seule colonne MAINV signale une ancienne liste : elle est ignorée avec un avertissement.
+- **Tension batterie (305xx) :** 8192 + V × 1024, soit 0-40 V (borne BAT), ou 8192 + V × 2048, soit 0-20 V, si la radio a `batterie_ai` (ELPRO Config 1.9.0, lecture sur AI1/AI2). L'échelle est prise dans la configuration en vigueur à la date du log (v1.6).
 - **Liste de log standard à configurer sur chaque centrale :**
   - `L.LISTE_STANDARD`, soit 16 entrées et 310 colonnes, consultable dans Aide › Liste de log ;
   - si le site a des entrées ou sorties analogiques (ELPRO Config 1.5+), en plus `L.LISTE_ANALOGIQUE` : `ANA` 35301, `ANA_FAIL` 15801, `AO` 45001, nombre = nombre d'entrées (ou de sorties) du site (v1.4) ;
@@ -147,6 +148,7 @@ elpro-logs/
 | 1.4.0 | Mesures et consignes analogiques (colonnes `ANA`, `ANA_FAIL`, `AO`), colonne « Mesures » en vue globale, second tableau de l'aide « Liste de log » ; colonnes `BATTTV` reconnues ; copie d'ELPRO Config v2.3 |
 | 1.4.1 | Colonne d'un seul registre sans numéro (ex. `ANA`) reconnue ; Système › Relire tous les logs de la centrale (complète les colonnes jamais lues) ; copie d'ELPRO Config v2.4 (entrées en tension AI1/AI2 0-20 V) ; configs au format 1 gardées avec l'échelle programmée dans la radio |
 | 1.5.0 | Base dans un dossier synchronisé (OneDrive, kDrive…) utilisée sur plusieurs PC : copie de travail locale, enregistrement après chaque modification, reprise des modifications de l'autre PC, choix en cas de conflit ; mot de passe des centrales par PC ; mise à jour automatique (Aide › Rechercher les mises à jour…) |
+| 1.6.0 | Batterie lue sur AI1/AI2 (option `batterie_ai` d'ELPRO Config 1.9.0) : 305xx décodé en 0-20 V au lieu de 0-40 V, libellé « Tension batterie (AI1) » ou « (AI2) » ; copie d'ELPRO Config v2.6 |
 
 ---
 

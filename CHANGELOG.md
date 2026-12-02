@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation [SemVer](https://semver.org/lang/fr/).
 
+## [1.6.0] — 2026-12-02
+
+### Ajouté
+- Batterie lue sur une entrée analogique (ELPRO Config 1.9.0, option « Tension batterie » = AI1 ou AI2) : la tension de ces radios est décodée en 0-20 V (8192 + V × 2048) au lieu de 0-40 V ; libellé « Tension batterie (AI1) » ou « (AI2) ». Copie du moteur d'ELPRO Config v2.6.
+
 ## [1.5.0] — 2026-11-09
 
 ### Ajouté
